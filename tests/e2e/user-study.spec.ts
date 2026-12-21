@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
 import { resetClientStorage } from './helpers';
+import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 
 // Fixes from a scripted run of the user-study protocol (APP-REQUESTS items 67 to 70).
 
@@ -37,12 +39,19 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('plot snapshot leaves out the header logo', async ({ page }) => {
+test('plot snapshot holds the Jaccard heatmap and not the header logo', async ({ page }) => {
   await page.goto('/enrichment/overlap');
   await page.locator('textarea').nth(0).fill(enrichTable('GO:0001'));
   await page.locator('textarea').nth(1).fill(enrichTable('GO:0002'));
-  await page.getByRole('button', { name: /Snapshot plots/ }).click();
-  await expect(page.getByText('No plots to export')).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Snapshot plots/ }).click(),
+  ]);
+  const files = unzipSync(new Uint8Array(readFileSync(await download.path())));
+  expect(Object.keys(files)).toEqual(['Jaccard_heatmap.svg']);
+  const svg = strFromU8(files['Jaccard_heatmap.svg']);
+  expect(svg).not.toContain('var(--');
+  expect(svg.match(/<rect /g)?.length).toBeGreaterThanOrEqual(4);
 });
 
 test('Synaptic genes view counts the panel, not the database', async ({ page }) => {
