@@ -7,7 +7,7 @@
   import ArrowLeft from 'lucide-svelte/icons/arrow-left';
   import ExternalLink from 'lucide-svelte/icons/external-link';
   import pkg from '../../../package.json';
-  import { KEGG_ENABLED } from '$lib/config';
+  import { APP_COMMIT, KEGG_ENABLED } from '$lib/config';
 
   type Source = {
     name: string;
@@ -381,6 +381,12 @@
             DB version
           </div>
           <div class="font-mono">{dbVersion || '...'}</div>
+        </div>
+        <div>
+          <div class="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            App version
+          </div>
+          <div class="font-mono">{pkg.version} ({APP_COMMIT})</div>
         </div>
         <div>
           <div class="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -3,6 +3,7 @@ import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 import { defineConfig, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 
 // SvelteKit's vite plugin overwrites response headers, so server.headers in
 // dev/preview is ignored for routed responses. This plugin force-injects
@@ -85,9 +86,21 @@ function wasmCranStatic(): Plugin {
 // Injected as __KEGG_ENABLED__ and read via src/lib/config.ts.
 const KEGG_ENABLED = !/^(1|true|yes|on)$/i.test((process.env.DISABLE_KEGG ?? '').trim());
 
+// The DB build number does not change when only the code does, so the commit names the code.
+function appCommit(): string {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    return process.env.GITHUB_SHA?.slice(0, 7) ?? 'unknown';
+  }
+}
+
 export default defineConfig({
   define: {
     __KEGG_ENABLED__: JSON.stringify(KEGG_ENABLED),
+    __APP_COMMIT__: JSON.stringify(appCommit()),
   },
   plugins: [
     crossOriginIsolation(),

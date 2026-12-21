@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { resetClientStorage } from './helpers';
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 
@@ -103,4 +104,14 @@ test('gene overlap rows download as a file', async ({ page }) => {
   await expect(download).toBeVisible({ timeout: 60_000 });
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
   expect(file.suggestedFilename()).toMatch(/\.tsv$/);
+});
+
+test('About and the sidebar name the app commit beside the database build', async ({ page }) => {
+  const commit = execSync('git rev-parse --short=7 HEAD').toString().trim();
+  await page.goto('/about');
+  const cell = page
+    .getByText('App version', { exact: true })
+    .locator('xpath=following-sibling::div[1]');
+  await expect(cell).toHaveText(new RegExp(`^\\d+\\.\\d+\\.\\d+ \\(${commit}\\)$`));
+  await expect(page.getByRole('complementary').getByText(commit)).toBeVisible();
 });

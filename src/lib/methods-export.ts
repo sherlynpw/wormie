@@ -4,6 +4,7 @@
 import pkg from '../../package.json';
 import { getBundleManifest, type BundlePackage } from '$lib/deseq2/webr-instance';
 import { db } from '$lib/stores/db.svelte';
+import { APP_COMMIT } from '$lib/config';
 
 export type Tool = 'deseq2' | 'enrichment' | 'gsea' | 'ssgsea' | 'gmt' | 'nta';
 
@@ -16,6 +17,7 @@ export interface MethodsContext {
 
 export interface MethodsBundle {
   appVersion: string;
+  appCommit: string;
   webrVersion: string;
   dbVersion: string;
   generated: string;
@@ -45,6 +47,7 @@ export async function loadBundle(): Promise<MethodsBundle> {
   const [dbVer, manifest] = await Promise.all([fetchVersion(), getBundleManifest()]);
   return {
     appVersion: pkg.version,
+    appCommit: APP_COMMIT,
     webrVersion: 'v0.5.9',
     // The loaded build, which is not always the newest published one.
     dbVersion: db.version || dbVer.version || 'unknown',
@@ -120,7 +123,7 @@ export function buildMethods(ctx: MethodsContext, bundle: MethodsBundle): string
     ctx.inputSummary ? `Input: ${ctx.inputSummary}.\n` : '',
     '### Reproducibility',
     '',
-    `- Tool: wormie.bio v${bundle.appVersion}`,
+    `- Tool: wormie.bio v${bundle.appVersion} (app commit ${bundle.appCommit})`,
     `- WebR runtime: ${bundle.webrVersion}`,
     `- Annotation database build: ${bundle.dbVersion}`,
     ...(bundle.rPackages
