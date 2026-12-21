@@ -29,7 +29,7 @@ mkdir -p "$CACHE" "$DEST_DIR"
 # WB_RELEASE overrides; WB_AUTODETECT=1 probes the EBI mirror again.
 WB_RELEASE="${WB_RELEASE:-WS298}"
 if [[ "${WB_AUTODETECT:-}" == "1" ]]; then
-  DETECTED="$(curl -fsS --max-time 10 'https://ftp.ebi.ac.uk/pub/databases/wormbase/releases/' 2>/dev/null | grep -oE 'WS[0-9]+' | sort -u -t S -k 2 -n | tail -1)"
+  DETECTED="$(curl -fsS --max-time 10 --retry 5 --retry-all-errors 'https://ftp.ebi.ac.uk/pub/databases/wormbase/releases/' 2>/dev/null | grep -oE 'WS[0-9]+' | sort -u -t S -k 2 -n | tail -1)"
   WB_RELEASE="${DETECTED:-$WB_RELEASE}"
 fi
 echo "WormBase release: $WB_RELEASE"
@@ -105,11 +105,12 @@ GENE2PUBMED_CE="$CACHE/gene2pubmed_ce.tsv"
 
 # FORCE_REFRESH=1 refetches even when cached; a warm .cache otherwise pins the
 # build to whatever was downloaded previously.
+# ftp.ebi.ac.uk refuses or resets some HTTPS connections, which plain --retry does not retry.
 fetch() {
   local url="$1" dest="$2"
   if [[ ! -f "$dest" || "${FORCE_REFRESH:-}" == "1" ]]; then
     echo "Downloading $(basename "$dest")..."
-    curl -fsSL "$url" -o "$dest"
+    curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors "$url" -o "$dest"
   fi
 }
 
