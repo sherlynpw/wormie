@@ -82,9 +82,27 @@
     if (v === 0) return '0';
     return v.toFixed(2);
   }
+
+  // The table above is not an image, so "Snapshot plots (zip)" exports this hidden SVG copy.
+  const SVG_CELL_H = 28;
+  const SVG_CHAR_W = 6;
+  const SVG_MAX_CHARS = 18;
+  const SVG_CAPTION_H = 34;
+
+  function clip(name: string): string {
+    return name.length > SVG_MAX_CHARS ? name.slice(0, SVG_MAX_CHARS - 1) + '...' : name;
+  }
+
+  const svgLayout = $derived.by(() => {
+    const longest = Math.max(...sets.map((s, i) => clip(`${s.name} (${dedupedSizes[i]})`).length));
+    const labelW = Math.min(longest, SVG_MAX_CHARS + 6) * SVG_CHAR_W + 12;
+    const headH = vertical ? labelW : 34;
+    const width = Math.max(labelW + N * cellW + 8, 360);
+    return { labelW, headH, width, height: headH + N * SVG_CELL_H + SVG_CAPTION_H };
+  });
 </script>
 
-<div class="min-w-0">
+<div class="relative min-w-0">
   <div class="mb-2 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
     {title}
   </div>
@@ -164,6 +182,83 @@
           {/each}
         </tbody>
       </table>
+    </div>
+    <div class="pointer-events-none absolute h-0 w-0 overflow-hidden" aria-hidden="true">
+      <svg
+        aria-label="Jaccard heatmap"
+        viewBox="0 0 {svgLayout.width} {svgLayout.height}"
+        width={svgLayout.width}
+        height={svgLayout.height}
+        font-family="ui-monospace, monospace"
+      >
+        {#each sets as s, j (j)}
+          {@const x = svgLayout.labelW + j * cellW + cellW / 2}
+          {#if vertical}
+            <text
+              transform="translate({x + 3}, {svgLayout.headH - 4}) rotate(-90)"
+              font-size="10"
+              style="fill: hsl(var(--muted-foreground))">{clip(s.name)} ({dedupedSizes[j]})</text
+            >
+          {:else}
+            <text
+              {x}
+              y={svgLayout.headH - 18}
+              text-anchor="middle"
+              font-size="10"
+              style="fill: hsl(var(--muted-foreground))">{clip(s.name)}</text
+            >
+            <text
+              {x}
+              y={svgLayout.headH - 6}
+              text-anchor="middle"
+              font-size="10"
+              style="fill: hsl(var(--muted-foreground))">({dedupedSizes[j]})</text
+            >
+          {/if}
+        {/each}
+        {#each matrix as row, i (i)}
+          {@const y = svgLayout.headH + i * SVG_CELL_H}
+          <text
+            x={svgLayout.labelW - 6}
+            y={y + SVG_CELL_H / 2 + 3}
+            text-anchor="end"
+            font-size="10"
+            style="fill: hsl(var(--muted-foreground))">{clip(sets[i].name)}</text
+          >
+          {#each row as v, j (j)}
+            <rect
+              x={svgLayout.labelW + j * cellW}
+              {y}
+              width={cellW}
+              height={SVG_CELL_H}
+              style="fill: {shade(v)}; stroke: hsl(var(--border))"
+              stroke-width="0.5"
+            />
+            {#if i !== j}
+              <text
+                x={svgLayout.labelW + j * cellW + cellW / 2}
+                y={y + SVG_CELL_H / 2 + 3}
+                text-anchor="middle"
+                font-size="10"
+                style="fill: {rangeTextColor(v)}">{fmt(v)}</text
+              >
+            {/if}
+          {/each}
+        {/each}
+        <text
+          x="4"
+          y={svgLayout.height - 18}
+          font-size="9"
+          style="fill: hsl(var(--muted-foreground))"
+          >Jaccard index = items in both / items in either.</text
+        >
+        <text
+          x="4"
+          y={svgLayout.height - 6}
+          font-size="9"
+          style="fill: hsl(var(--muted-foreground))">Numbers in parentheses are list sizes.</text
+        >
+      </svg>
     </div>
     <div class="mt-1 text-[0.6rem] text-muted-foreground">
       Jaccard index = items in both lists / items in either list (1 means identical, 0 means nothing
