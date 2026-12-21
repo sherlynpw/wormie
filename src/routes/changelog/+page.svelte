@@ -12,6 +12,15 @@
   // Newest first. Add a new entry at the top for each notable release.
   const ENTRIES: Entry[] = [
     {
+      date: '2026-12-21',
+      title: 'A map of the analyses, and safer counts input',
+      changes: [
+        'Add an analysis workflow page, opened from the Workflow button at the top of every page. It shows which analysis takes the data you have (reads, a counts table, a gene list, a ranked list or an expression matrix) and where its results can go next. Click a step to open it.',
+        'Warn in differential expression when the counts table holds values that are not whole numbers. DESeq2 needs raw counts, so a table of normalized counts (DESeq2 normalized counts, CPM, TPM or FPKM) gives results that are not valid. Estimated counts from salmon or RSEM are fine and are rounded as before.',
+        'Read nf-core/rnaseq salmon count tables correctly. Their gene_name column was read as an extra sample of zeros.',
+      ],
+    },
+    {
       date: '2026-11-01',
       title: 'WormIE moves to wormie.bio',
       changes: [
