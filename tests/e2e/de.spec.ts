@@ -194,4 +194,12 @@ test('synthetic fit produces a Results card with contrast chips', async ({ page 
   // Close button clears it.
   await page.getByRole('button', { name: /^close$/i }).click();
   await expect(page.locator('svg[aria-label="Strip plot"]')).toHaveCount(0);
+
+  // The only contrast was computed after the fit, and the run survives leaving the page.
+  await expect(page.getByText(/1\/1 contrasts computed/)).toBeVisible();
+  await page.getByRole('link', { name: 'Read counting' }).first().click();
+  await expect(page).toHaveURL(/\/counts$/);
+  await page.goBack();
+  await expect(page.getByText(/1\/1 contrasts computed/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('button:has-text("daf-2_vs_WT")').first()).toBeVisible();
 });

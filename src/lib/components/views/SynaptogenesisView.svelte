@@ -3,6 +3,7 @@
   import { untrack, type Snippet } from 'svelte';
   import {
     getSynaptogenesisTree,
+    getPanelGeneCount,
     getSynaptogenesisGenes,
     type SynaptoCount,
     type SynaptoGene,
@@ -23,7 +24,8 @@
     refShortLabel,
   } from '$lib/synaptogenesis-references';
 
-  let { term, meta }: { term: string; meta?: Snippet } = $props();
+  let { term, meta }: { term: string; meta?: Snippet<[number?]> } = $props();
+  let panelCount = $state<number | undefined>(undefined);
 
   let tree = $state<SynaptoCount[]>([]);
   let loading = $state(true);
@@ -40,9 +42,13 @@
   async function load(t: string) {
     const my = ++loadToken;
     loading = true;
-    const result = await getSynaptogenesisTree(t);
+    const [result, count] = await Promise.all([
+      getSynaptogenesisTree(t),
+      getPanelGeneCount('synaptogenesis', t),
+    ]);
     if (my !== loadToken) return;
     tree = result;
+    panelCount = count;
     if (t.trim()) {
       expanded = Object.fromEntries(grouped.map((g) => [`1:${g.cls}`, true]));
     } else {
@@ -134,7 +140,7 @@
         {showReferences ? 'Hide' : 'Show'} references ({SYNAPTOGENESIS_REFERENCES.length})
       </Button>
       {#if meta}
-        <div class="ml-auto">{@render meta()}</div>
+        <div class="ml-auto">{@render meta(panelCount)}</div>
       {/if}
     </div>
 

@@ -164,17 +164,31 @@ export async function runNta(
             ? [JSON.stringify(uniq), JSON.stringify(uniq)]
             : [JSON.stringify(uniq), JSON.stringify(uniq), edgeKind],
         );
-  // BioGRID lists self-interactions; the statistic counts a < b only, so the
-  // edge list and the connected count must leave them out too.
-  const edges: NtaEdge[] = innerRows
-    .filter((r) => r.a !== r.b)
-    .map((r) => ({
+  // BioGRID lists self-interactions and lists some pairs in both directions or under both
+  // types. The statistic counts each unordered pair once, so the edge list does too, with
+  // the types of a pair joined, and leaves self-interactions out.
+  const byPair = new Map<string, NtaEdge & { types: Set<string> }>();
+  for (const r of innerRows) {
+    if (r.a === r.b) continue;
+    const key = r.a < r.b ? `${r.a}|${r.b}` : `${r.b}|${r.a}`;
+    const hit = byPair.get(key);
+    if (hit) {
+      hit.types.add(r.experimental_type);
+      continue;
+    }
+    byPair.set(key, {
       a: r.a,
       b: r.b,
       symbol_a: r.symbol_a ?? undefined,
       symbol_b: r.symbol_b ?? undefined,
       experimental_type: r.experimental_type,
-    }));
+      types: new Set([r.experimental_type]),
+    });
+  }
+  const edges: NtaEdge[] = [...byPair.values()].map(({ types, ...e }) => ({
+    ...e,
+    experimental_type: [...types].sort().join(', '),
+  }));
 
   // Genes absent from the graph contribute no edges under observed or null.
   const present = uniq.filter((g) => byNode.has(g));

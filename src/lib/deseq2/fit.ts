@@ -53,8 +53,16 @@ export function subscribeRSession(sub: RSessionSubscriber): () => void {
 
 /** Primary WebR instance singleton (the one that owns the fit). */
 let primaryPromise: Promise<WebRInstance> | null = null;
+let primaryGeneration = 0;
+
+/** Changes whenever a new primary session starts, which drops any dds held in R. */
+export function primarySession(): number {
+  return primaryGeneration;
+}
+
 export function getPrimary(): Promise<WebRInstance> {
   if (!primaryPromise) {
+    primaryGeneration++;
     setSession({ state: 'starting', error: null, log: [] });
     const p = createWebRInstance({ onLine: broadcastLine }).then(
       (webR) => {

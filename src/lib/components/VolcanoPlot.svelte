@@ -56,6 +56,8 @@
   const PAD_R = 14;
   const PAD_T = 14;
   const PAD_B = 36;
+  // A strip below the axis title holds the legend, so an exported image explains its colours.
+  const LEGEND_H = 22;
 
   // Clamp padj to 1e-300 before log to avoid -Infinity.
   const points = $derived.by(() => {
@@ -130,6 +132,24 @@
     if (!sig) return 'hsl(0 0% 75% / 0.5)';
     return p.lfc > 0 ? UP_COLOR : DOWN_COLOR;
   }
+
+  const NOT_SIG_COLOR = 'hsl(0 0% 75%)';
+  const legendItems = $derived.by(() => {
+    const items = [
+      { color: UP_COLOR, label: `up (padj ≤ ${qThreshold}, log2FC ≥ ${lfcThreshold})` },
+      { color: DOWN_COLOR, label: `down (padj ≤ ${qThreshold}, log2FC ≤ −${lfcThreshold})` },
+      { color: NOT_SIG_COLOR, label: 'not significant' },
+    ];
+    if (overlay.length > 0)
+      items.push({ color: HIGHLIGHT, label: `highlighted (${overlay.length})` });
+    // No text measuring in an SVG that may be exported, so place items by an average glyph width.
+    let x = PAD_L;
+    return items.map((it) => {
+      const at = x;
+      x += 14 + it.label.length * 5.4 + 16;
+      return { ...it, x: at };
+    });
+  });
 
   function radiusFor(p: { gene: string }): number {
     const isHighlight = highlight && (highlight.has(p.gene) || highlight.has(p.gene.toLowerCase()));
@@ -241,10 +261,10 @@
   <div class="relative inline-block">
     <svg
       bind:this={svgEl}
-      viewBox="0 0 {W} {H}"
+      viewBox="0 0 {W} {H + LEGEND_H}"
       class="block"
       width={W}
-      height={H}
+      height={H + LEGEND_H}
       role="img"
       aria-label="Volcano plot"
       onmousemove={onSvgMove}
@@ -369,6 +389,16 @@
         {mode === 'ma' ? 'log2 fold change' : '-log10(padj)'}
       </text>
 
+      {#each legendItems as it (it.label)}
+        <circle cx={it.x + 4} cy={H + LEGEND_H / 2} r="3.5" fill={it.color} />
+        <text
+          x={it.x + 12}
+          y={H + LEGEND_H / 2 + 3.5}
+          font-size="10"
+          fill="hsl(var(--muted-foreground))">{it.label}</text
+        >
+      {/each}
+
       <!-- Baseline points -->
       <g>
         {#each baseline as p (p.gene)}
@@ -417,24 +447,7 @@
     {/if}
   </div>
   <div class="mt-2 flex flex-wrap items-center gap-3 text-[0.65rem] text-muted-foreground">
-    <span class="inline-flex items-center gap-1">
-      <span class="inline-block h-2 w-2 rounded-full" style="background: {UP_COLOR}"></span>
-      up (padj ≤ {qThreshold}, log2 fold change (log2FC) ≥ {lfcThreshold})
-    </span>
-    <span class="inline-flex items-center gap-1">
-      <span class="inline-block h-2 w-2 rounded-full" style="background: {DOWN_COLOR}"></span>
-      down (padj ≤ {qThreshold}, log2FC ≤ −{lfcThreshold})
-    </span>
-    <span class="inline-flex items-center gap-1">
-      <span class="inline-block h-2 w-2 rounded-full bg-muted"></span>
-      not significant
-    </span>
-    {#if overlay.length > 0}
-      <span class="inline-flex items-center gap-1">
-        <span class="inline-block h-2 w-2 rounded-full" style="background: {HIGHLIGHT}"></span>
-        highlighted ({overlay.length})
-      </span>
-    {/if}
+    <span>log2FC is the log2 fold change. padj is the adjusted p-value.</span>
     <span class="ml-auto font-mono">{points.length.toLocaleString()} genes</span>
   </div>
 </div>

@@ -27,6 +27,7 @@
     runOneContrast,
     runAllContrasts,
     rehydrateFromDdsBlob,
+    primarySession,
     clearBundleCache,
     prewarmWebR,
     restartWebR,
@@ -34,6 +35,7 @@
     type RSessionSnapshot,
   } from '$lib/deseq2/client';
   import { getBundleManifest } from '$lib/deseq2/webr-instance';
+  import { lastDeRun } from '$lib/deseq2/last-run';
   import type {
     DESeq2FitResult,
     DESeq2Contrast,
@@ -104,15 +106,14 @@
   let design = $state<DESeq2DesignRow[]>([]);
   // Re-seed design rows when samples change; preserve existing conditions. untrack avoids self-trigger.
   // Conditions and reference set on /counts, applied once the handed-off samples appear.
-  let prefill = new Map<string, string>();
+  let prefill = new Map<string, DESeq2DesignRow>();
   let prefillReference = '';
   $effect(() => {
     const newSamples = samples;
-    const existing = new Map(untrack(() => design.map((d) => [d.sample, d.condition])));
-    design = newSamples.map((sample) => ({
-      sample,
-      condition: existing.get(sample) ?? prefill.get(sample) ?? '',
-    }));
+    const existing = new Map(untrack(() => design.map((d) => [d.sample, d])));
+    design = newSamples.map(
+      (sample) => existing.get(sample) ?? prefill.get(sample) ?? { sample, condition: '' },
+    );
   });
 
   const conditions = $derived(Array.from(new Set(design.map((d) => d.condition).filter(Boolean))));
@@ -215,6 +216,7 @@
     contrastLog = [...contrastLog, line];
   };
   let fit = $state<DESeq2FitResult | null>(null);
+  let fitSession = 0;
   let geneMeta = $state<GeneNameMap | null>(null);
   let geneMetaForContrast = $state<string | null>(null);
   let selectedGene = $state<string | null>(null);
@@ -237,16 +239,80 @@
     return fit.levels.slice(1).map((t) => ({ treatment: t, reference: ref }));
   });
 
+  function saveLastRun() {
+    // A fit still running finishes in R after the page is gone, so R would hold a dds the
+    // saved run does not describe.
+    if (running || (!fit && !countsText.trim())) {
+      lastDeRun.save(null);
+      return;
+    }
+    lastDeRun.save({
+      countsText,
+      countsName,
+      design: design.map((d) => ({ ...d })),
+      reference,
+      showBatch,
+      minCount,
+      alpha,
+      shrinkage,
+      pairwiseMode,
+      fit,
+      fitSession,
+      contrasts: [...contrasts.entries()],
+      contrastAlpha: [...contrastAlpha.entries()],
+      activeContrast,
+      fitLog,
+      contrastLog,
+    });
+  }
+
+  function restoreLastRun() {
+    const s = lastDeRun.peek();
+    if (!s) return;
+    prefill = new Map(s.design.map((d) => [d.sample, d]));
+    prefillReference = s.reference;
+    countsText = s.countsText;
+    countsName = s.countsName;
+    showBatch = s.showBatch;
+    minCount = s.minCount;
+    alpha = s.alpha;
+    shrinkage = s.shrinkage;
+    pairwiseMode = s.pairwiseMode;
+    fit = s.fit;
+    fitSession = s.fitSession;
+    for (const [k, v] of s.contrasts) contrasts.set(k, v);
+    for (const [k, v] of s.contrastAlpha) contrastAlpha.set(k, v);
+    activeContrast = s.activeContrast;
+    fitLog = s.fitLog;
+    contrastLog = s.contrastLog;
+    toast.message(s.fit ? 'Restored your last run' : 'Restored your counts table');
+  }
+
+  // A restored fit outlives a restarted R session, which no longer holds its dds.
+  async function ensureDdsInR() {
+    if (!fit || fitSession === primarySession()) return;
+    appendContrastLog('[rehydrate] the R session restarted, loading the fit again ...');
+    const restored = await rehydrateFromDdsBlob(fit.ddsBlob, appendContrastLog);
+    fitSession = primarySession();
+    fit = { ...restored, elapsedSec: fit.elapsedSec };
+  }
+
   onMount(() => {
     if (page.url.searchParams.get('from') === 'counts') {
       const h = handoff.counts.consume();
       if (h) {
-        if (h.conditions) prefill = new Map(h.samples.map((s, i) => [s, h.conditions![i] ?? '']));
+        if (h.conditions) {
+          prefill = new Map(
+            h.samples.map((s, i) => [s, { sample: s, condition: h.conditions![i] ?? '' }]),
+          );
+        }
         prefillReference = h.reference ?? '';
         countsText = h.tsv;
         countsName = 'counts.tsv (from /counts)';
         toast.success('Loaded counts from /counts');
       }
+    } else {
+      restoreLastRun();
     }
     void getBundleManifest().then((m) => {
       if (m?.dataBytes) bundleSizeLabel = `${(m.dataBytes / 1024 / 1024).toFixed(0)} MB`;
@@ -259,7 +325,10 @@
       onLine: appendFitLog,
     });
     prewarmWebR();
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      saveLastRun();
+    };
   });
 
   async function loadCountsFile(f: File) {
@@ -320,6 +389,7 @@
     try {
       const blob = new Uint8Array(await file.arrayBuffer());
       fit = await rehydrateFromDdsBlob(blob, appendFitLog);
+      fitSession = primarySession();
       // Restore reference from recovered factor levels so contrast extraction works immediately.
       reference = fit.levels[0];
       toast.success(`dds restored (${fit.levels.length} levels)`);
@@ -379,12 +449,14 @@
         { countsTsv: countsText, design: designOut, reference, minCount },
         appendFitLog,
       );
+      fitSession = primarySession();
       toast.success(`Fit done in ${fit.elapsedSec.toFixed(1)}s`);
     } catch (e) {
       failFit('DESeq2 fit failed', e);
     } finally {
       running = false;
     }
+    if (fit && allPairs.length === 1) await extractOne(allPairs[0]);
   }
 
   function warnShrinkFailure(c: DESeq2Contrast) {
@@ -411,6 +483,7 @@
     if (existing && existingRequested === effective && contrastAlpha.get(name) === alpha) return;
     extracting = true;
     try {
+      await ensureDdsInR();
       const c = await runOneContrast(
         pair,
         contrastShrinkage,

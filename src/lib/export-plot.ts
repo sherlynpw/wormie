@@ -112,12 +112,14 @@ function safeFilename(s: string): string {
 }
 
 /**
- * Snapshot every visible SVG on the page (anything with `aria-label`) and
- * download them as one zip. Names come from each svg's aria-label; collisions
- * are disambiguated with a numeric suffix.
+ * Snapshot every plot in the page content (any `svg[aria-label]` inside `<main>`, so the
+ * header logo is left out) and download them as one zip. Names come from each svg's
+ * aria-label; collisions are disambiguated with a numeric suffix. Returns 0, and downloads
+ * nothing, when there is no plot.
  */
 export async function exportSvgBundle(baseName: string): Promise<number> {
-  const svgs = Array.from(document.querySelectorAll<SVGSVGElement>('svg[aria-label]'));
+  const root = document.querySelector('main') ?? document;
+  const svgs = Array.from(root.querySelectorAll<SVGSVGElement>('svg[aria-label]'));
   if (svgs.length === 0) return 0;
   const { zipSync, strToU8 } = await import('fflate');
   const files: Record<string, Uint8Array> = {};

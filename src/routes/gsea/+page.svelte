@@ -33,6 +33,14 @@
   type GseaBundle = { v: 1; ranked: GseaInput[]; geneCol?: string; scoreCol?: string };
 
   let pasteText = $state('');
+  // Rows waiting in the box before Resolve & run; a header line holds no number.
+  const pendingRows = $derived.by(() => {
+    if (ranked.length > 0) return 0;
+    const lines = pasteText.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
+    const hasNumber = (l: string) =>
+      l.split(/[\t,]/).some((f) => f.trim() !== '' && !isNaN(Number(f)));
+    return lines.length - (lines[0] && !hasNumber(lines[0]) ? 1 : 0);
+  });
   let ranked = $state<GseaInput[]>([]);
   // Latest GSEA results bubbled up from GseaResults for session capture.
   let latestResults = $state<Record<string, unknown>>({});
@@ -511,6 +519,7 @@
   </div>
   <GseaResults
     {ranked}
+    {pendingRows}
     {deeplinkKind}
     {deeplinkTerm}
     imported={importedFromSession}

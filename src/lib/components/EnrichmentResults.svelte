@@ -8,7 +8,7 @@
     type EnrichmentKind,
     type EnrichmentResult,
   } from '$lib/enrichment';
-  import { getGeneNames } from '$lib/queries';
+  import { getGeneNames, getPanelMembers, type PanelMember } from '$lib/queries';
   import EnrichmentDotPlot from '$lib/components/EnrichmentDotPlot.svelte';
   import EnrichmentHeatmap from '$lib/components/EnrichmentHeatmap.svelte';
   import GenePill from '$lib/components/GenePill.svelte';
@@ -326,6 +326,24 @@
   const effQ = $derived(Number.isFinite(qCutoff) ? qCutoff : 1);
   const allResults = $derived(results[active] ?? []);
   const activeResults = $derived(effQ >= 1 ? allResults : allResults.filter((r) => r.q <= effQ));
+
+  // A class that only one input gene is in is not tested (minK), so the table can list fewer
+  // panel members than the input holds. The curated panels name them all here.
+  let panelMembers = $state<PanelMember[] | null>(null);
+  $effect(() => {
+    const kind = active;
+    const input = ids;
+    panelMembers = null;
+    if (isImported || (kind !== 'synaptogenesis' && kind !== 'neuronal') || input.length < 2)
+      return;
+    let stale = false;
+    getPanelMembers(kind, input).then((m) => {
+      if (!stale) panelMembers = m;
+    });
+    return () => {
+      stale = true;
+    };
+  });
   const significantCount = $derived(allResults.filter((r) => r.q <= SIG_THRESHOLD).length);
   // Read off the results so the stated universe cannot drift from the one tested.
   const universeN = $derived(allResults[0]?.N ?? 0);
@@ -727,6 +745,17 @@
           of them).
         {/if}
       </p>
+    {/if}
+    {#if panelMembers && panelMembers.length > 0}
+      <div class="mt-2 text-xs text-muted-foreground" data-testid="panel-members">
+        {panelMembers.length.toLocaleString()} of your genes are in this panel. A class that only one
+        of them is in is not tested, so the table can list fewer.
+        <div class="mt-1 flex flex-wrap gap-1">
+          {#each panelMembers as m (m.wormbase_gene)}
+            <GenePill id={m.wormbase_gene} name={m.gene_name} />
+          {/each}
+        </div>
+      </div>
     {/if}
   </div>
 
