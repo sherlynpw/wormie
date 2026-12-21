@@ -10,12 +10,14 @@ export interface CountsMatrix {
 }
 
 export function parseFeatureCountsTsv(text: string): CountsMatrix {
-  let parsed: ReturnType<typeof parseCountsTable>;
   try {
-    parsed = parseCountsTable(text);
+    return toCountsMatrix(parseCountsTable(text));
   } catch {
     return { genes: [], samples: [], counts: new Float64Array(0) };
   }
+}
+
+export function toCountsMatrix(parsed: ReturnType<typeof parseCountsTable>): CountsMatrix {
   const S = parsed.samples.length;
   const counts = new Float64Array(parsed.genes.length * S);
   parsed.counts.forEach((row, g) => counts.set(row, g * S));

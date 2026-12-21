@@ -50,8 +50,8 @@
   import CountsBoxplot from '$lib/components/CountsBoxplot.svelte';
   import GeneDetailPanel from '$lib/components/GeneDetailPanel.svelte';
   import CountsQcPanel from '$lib/components/CountsQcPanel.svelte';
-  import { parseFeatureCountsTsv } from '$lib/qc';
-  import { countsSamples, parseCountsTable } from '$lib/deseq2/counts-table';
+  import { toCountsMatrix } from '$lib/qc';
+  import { countsSamples, nonIntegerWarning, parseCountsTable } from '$lib/deseq2/counts-table';
   import { deseq2ErrorHint } from '$lib/deseq2/error-hints';
   import MethodsButton from '$lib/components/MethodsButton.svelte';
   import {
@@ -88,6 +88,19 @@
   let countsInput: HTMLInputElement | null = $state(null);
 
   const samples = $derived(countsSamples(countsText));
+  // One parse per edit: a large table takes a few hundred ms to read.
+  const parsedCounts = $derived.by(() => {
+    if (samples.length === 0) return null;
+    try {
+      return parseCountsTable(countsText);
+    } catch {
+      return null;
+    }
+  });
+  // Shown at upload so a normalized table can be swapped before the fit.
+  const decimalWarning = $derived(
+    parsedCounts ? nonIntegerWarning(parsedCounts.nonInteger, parsedCounts.cells) : null,
+  );
   let design = $state<DESeq2DesignRow[]>([]);
   // Re-seed design rows when samples change; preserve existing conditions. untrack avoids self-trigger.
   // Conditions and reference set on /counts, applied once the handed-off samples appear.
@@ -326,11 +339,16 @@
 
   // Quiet input repairs are worth a line in the log and a toast, not a refusal.
   function noteInputRepairs() {
-    const { nonNumeric, duplicates } = parseCountsTable(countsText);
+    const { nonNumeric, nonInteger, cells, duplicates } = parseCountsTable(countsText);
     if (nonNumeric > 0) {
       const msg = `${nonNumeric.toLocaleString()} empty or non-numeric cells were read as 0`;
       appendFitLog(`[input] ${msg}`);
       toast.warning('Counts table repaired', { description: msg });
+    }
+    const decimals = nonIntegerWarning(nonInteger, cells);
+    if (decimals) {
+      appendFitLog(`[input] ${decimals}`);
+      toast.warning('Counts are not whole numbers', { description: decimals, duration: 15_000 });
     }
     if (duplicates > 0) {
       const msg = `${duplicates.toLocaleString()} gene ids appear more than once; DESeq2 suffixes the repeats (.1, .2)`;
@@ -765,12 +783,21 @@ Geneid\tChr\tStart\tEnd\tStrand\tLength\tsample1.bam\tsample2.bam
 WBGene00000001\tI\t...\t...\t+\t1200\t12\t8
 ...`}
       ></textarea>
+      {#if decimalWarning}
+        <div
+          role="status"
+          data-testid="decimal-counts-warning"
+          class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+        >
+          {decimalWarning}
+        </div>
+      {/if}
     </CardContent>
   </Card>
 
   {#if samples.length > 0 && !fit}
-    {@const preFitMatrix = parseFeatureCountsTsv(countsText)}
-    {#if preFitMatrix.genes.length > 0}
+    {@const preFitMatrix = parsedCounts ? toCountsMatrix(parsedCounts) : null}
+    {#if preFitMatrix && preFitMatrix.genes.length > 0}
       <Card>
         <CardHeader><CardTitle>Sample QC (pre-fit)</CardTitle></CardHeader>
         <CardContent>

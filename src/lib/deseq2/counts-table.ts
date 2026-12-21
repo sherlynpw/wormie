@@ -45,6 +45,10 @@ export function parseCountsTable(text: string): {
   counts: number[][];
   /** Cells that were empty or not a number and were read as 0. */
   nonNumeric: number;
+  /** Numeric cells that were not whole numbers and were rounded. */
+  nonInteger: number;
+  /** All count cells read, the denominator for nonNumeric and nonInteger. */
+  cells: number;
   /** Gene ids that appear more than once; DESeq2 suffixes the repeats. */
   duplicates: number;
 } {
@@ -55,6 +59,7 @@ export function parseCountsTable(text: string): {
   const genes: string[] = [];
   const counts: number[][] = [];
   let nonNumeric = 0;
+  let nonInteger = 0;
   for (let i = 1; i < lines.length; i++) {
     const cols = lines[i].split(delim);
     if (cols.length < sampleStart + samples.length) continue;
@@ -68,10 +73,23 @@ export function parseCountsTable(text: string): {
           nonNumeric++;
           return 0;
         }
+        if (!Number.isInteger(n)) nonInteger++;
         return Math.round(n) || 0;
       }),
     );
   }
   const duplicates = genes.length - new Set(genes).size;
-  return { genes, samples, counts, nonNumeric, duplicates };
+  const cells = counts.length * samples.length;
+  return { genes, samples, counts, nonNumeric, nonInteger, cells, duplicates };
+}
+
+/** Warning for a table with decimal cells, or null when every cell is a whole number. */
+export function nonIntegerWarning(nonInteger: number, cells: number): string | null {
+  if (nonInteger === 0) return null;
+  return (
+    `${nonInteger.toLocaleString()} of ${cells.toLocaleString()} values are not whole numbers ` +
+    'and were rounded. DESeq2 needs raw counts. Rounding is fine for estimated counts ' +
+    '(salmon, RSEM). If this table is normalized (DESeq2 normalized counts, CPM, TPM or FPKM), ' +
+    'the results are not valid. Use the raw counts instead.'
+  );
 }

@@ -69,6 +69,33 @@ test('paste counts.tsv populates design rows', async ({ page }) => {
   });
 });
 
+test('decimal counts show a warning at upload, whole counts do not', async ({ page }) => {
+  const paste = (text: string) =>
+    page.evaluate((t) => {
+      const ta = document.querySelector('textarea') as HTMLTextAreaElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      setter.call(ta, t);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
+  const warning = page.getByTestId('decimal-counts-warning');
+  await page.waitForSelector('textarea');
+
+  const { tsv } = makeSyntheticCounts();
+  await paste(tsv);
+  await expect(page.locator('table').first().locator('tbody tr')).toHaveCount(6, {
+    timeout: 10_000,
+  });
+  await expect(warning).toHaveCount(0);
+
+  // DESeq2 normalized counts: 3 of the 8 cells are decimals, one is a decimal-looking integer.
+  const normalized = ['gene\ta\tb\tc\td', 'g1\t21.6376\t10\t3.5\t7.000', 'g2\t4\t0.25\t12\t9'].join(
+    '\n',
+  );
+  await paste(normalized);
+  await expect(warning).toContainText('3 of 8 values are not whole numbers');
+  await expect(warning).toContainText('Use the raw counts instead');
+});
+
 test('synthetic fit produces a Results card with contrast chips', async ({ page }) => {
   test.setTimeout(10 * 60_000);
   const { tsv, samples, conditions } = makeSyntheticCounts();
