@@ -23,6 +23,7 @@
   import TourOverlay from '$lib/components/TourOverlay.svelte';
   import { tour } from '$lib/stores/tour.svelte';
   import HelpCircle from 'lucide-svelte/icons/help-circle';
+  import WorkflowIcon from 'lucide-svelte/icons/workflow';
   import SelectionBar from '$lib/components/SelectionBar.svelte';
   import JobOverlay from '$lib/components/JobOverlay.svelte';
   import { Toaster } from 'svelte-sonner';
@@ -159,6 +160,17 @@
       >
         <span>Search</span>
         <kbd class="rounded bg-muted px-1 py-0.5 text-[0.6rem]">⌘K</kbd>
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        href={resolve('/workflow')}
+        class="h-8 gap-1.5 text-xs"
+        title="Which analysis to run, and what comes next"
+        aria-label="Analysis workflow"
+      >
+        <WorkflowIcon class="h-3.5 w-3.5" />
+        <span class="hidden sm:inline">Workflow</span>
       </Button>
       <Button
         variant="ghost"
