@@ -31,8 +31,36 @@ export function countsLayout(text: string): CountsLayout | null {
   if (isFeatureCounts) return { delim, header: header.slice(6), sampleStart: 6 };
   // R's write.table() omits the row-name column from the header, so it is one field short.
   const firstRowLen = lines[1]?.split(delim).length ?? header.length;
-  if (header.length === firstRowLen - 1) return { delim, header, sampleStart: 1 };
-  return { delim, header: header.slice(1), sampleStart: 1 };
+  const layout =
+    header.length === firstRowLen - 1
+      ? { delim, header, sampleStart: 1 }
+      : { delim, header: header.slice(1), sampleStart: 1 };
+  return skipTextColumns(layout, lines.slice(1, 1 + TEXT_COLUMN_SAMPLE_ROWS));
+}
+
+const TEXT_COLUMN_SAMPLE_ROWS = 200;
+
+// R writes missing values as NA, which must not make a sample column look like a name column.
+const MISSING_MARKERS = new Set(['na', 'nan', 'inf', '-inf']);
+
+function isTextCell(raw: string | undefined): boolean {
+  const v = unquote(raw ?? '');
+  return v !== '' && Number.isNaN(Number(v)) && !MISSING_MARKERS.has(v.toLowerCase());
+}
+
+// nf-core merges put gene_name (and the transcript-level gene_id) between the id and the
+// samples. Only leading columns are skipped, so a sample column is never dropped from the middle.
+function skipTextColumns(layout: CountsLayout, rows: string[]): CountsLayout {
+  const cells = rows.map((r) => r.split(layout.delim));
+  let { header, sampleStart } = layout;
+  while (header.length > 1) {
+    const filled = cells.filter((c) => unquote(c[sampleStart] ?? '') !== '');
+    const text = filled.filter((c) => isTextCell(c[sampleStart])).length;
+    if (filled.length === 0 || text * 2 <= filled.length) break;
+    header = header.slice(1);
+    sampleStart++;
+  }
+  return { ...layout, header, sampleStart };
 }
 
 export function countsSamples(text: string): string[] {

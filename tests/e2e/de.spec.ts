@@ -69,6 +69,24 @@ test('paste counts.tsv populates design rows', async ({ page }) => {
   });
 });
 
+test('nf-core merge: the gene_name column is not read as a sample', async ({ page }) => {
+  const nfcore = [
+    'gene_id\tgene_name\tS1\tS2\tS3',
+    'WBGene00000001\taap-1\t12\t8\t0',
+    'WBGene00000002\taat-1\t5\t3\t9',
+  ].join('\n');
+  await page.waitForSelector('textarea');
+  await page.evaluate((text) => {
+    const ta = document.querySelector('textarea') as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    setter.call(ta, text);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }, nfcore);
+  const rows = page.locator('table').first().locator('tbody tr');
+  await expect(rows).toHaveCount(3, { timeout: 10_000 });
+  await expect(rows.first()).toContainText('S1');
+});
+
 test('decimal counts show a warning at upload, whole counts do not', async ({ page }) => {
   const paste = (text: string) =>
     page.evaluate((t) => {
