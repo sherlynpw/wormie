@@ -2,6 +2,7 @@
   let { mobile = false }: { mobile?: boolean } = $props();
   import { page } from '$app/state';
   import { db } from '$lib/stores/db.svelte';
+  import { APP_COMMIT } from '$lib/config';
   import { recents } from '$lib/stores/recents.svelte';
   import { Separator } from '$lib/components/ui/separator';
   import { cn } from '$lib/utils';
@@ -376,6 +377,10 @@
             <dd class="truncate" title={db.version}>{db.version}</dd>
           </div>
         {/if}
+        <div class="flex justify-between gap-2">
+          <dt>App</dt>
+          <dd class="truncate">{APP_COMMIT}</dd>
+        </div>
       </dl>
       {#if db.updateAvailable}
         <div class="mb-2 rounded border border-dashed px-2 py-1.5 text-[0.65rem] leading-snug">

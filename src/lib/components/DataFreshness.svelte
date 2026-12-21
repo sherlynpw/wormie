@@ -34,6 +34,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { HoverCard, HoverCardTrigger, HoverCardContent } from '$lib/components/ui/hover-card';
+  import { APP_COMMIT } from '$lib/config';
   import { buildCitationBibtex, downloadBibtex } from '$lib/report';
   import { toast } from 'svelte-sonner';
 
@@ -106,6 +107,8 @@
         {/if}
         <span class="text-muted-foreground">Build</span>
         <span class="text-[0.7rem]">{v.version}</span>
+        <span class="text-muted-foreground">App commit</span>
+        <span class="text-[0.7rem]">{APP_COMMIT}</span>
         <span class="text-muted-foreground">Built at</span>
         <span class="text-[0.7rem]">{v.built_at}</span>
       </div>

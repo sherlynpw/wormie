@@ -7,3 +7,8 @@ declare const __KEGG_ENABLED__: boolean;
 
 export const KEGG_ENABLED: boolean =
   typeof __KEGG_ENABLED__ === 'boolean' ? __KEGG_ENABLED__ : true;
+
+declare const __APP_COMMIT__: string;
+
+/** Short git commit of the app code, stamped by Vite at build time. */
+export const APP_COMMIT: string = typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : 'unknown';
