@@ -2572,6 +2572,41 @@ export async function getSynaptogenesisGenes(
 }
 
 // ---- Neuronal tree ----
+export interface PanelMember {
+  wormbase_gene: string;
+  gene_name: string | null;
+}
+
+/** The genes of `ids` that are in a curated panel, in name order. */
+export async function getPanelMembers(
+  panel: 'synaptogenesis' | 'neuronal',
+  ids: string[],
+): Promise<PanelMember[]> {
+  const grouping = panel === 'synaptogenesis' ? 'class' : 'supercategory';
+  return query<PanelMember>(
+    `SELECT DISTINCT p.wormbase_gene, a.gene_name
+     FROM ${panel} p
+     LEFT JOIN annotations a ON a.wormbase_gene = p.wormbase_gene
+     WHERE p.${grouping} IS NOT NULL AND p.wormbase_gene IN (SELECT value FROM json_each(?))
+     ORDER BY COALESCE(a.gene_name, p.wormbase_gene)`,
+    [JSON.stringify(ids)],
+  );
+}
+
+/** Distinct genes of a curated panel that match the browse term (and its status filter). */
+export async function getPanelGeneCount(
+  panel: 'synaptogenesis' | 'neuronal',
+  term: string,
+): Promise<number> {
+  const grouping = panel === 'synaptogenesis' ? 'class' : 'supercategory';
+  const match = matchedGenesSubquery(term);
+  const rows = await query<{ n: number }>(
+    `SELECT COUNT(DISTINCT wormbase_gene) AS n FROM ${panel}
+     WHERE ${grouping} IS NOT NULL${match ? ` AND wormbase_gene IN (${match.sql})` : ''}`,
+    match?.params ?? [],
+  );
+  return rows[0]?.n ?? 0;
+}
 
 export interface NeuronalCount {
   supercategory: string;

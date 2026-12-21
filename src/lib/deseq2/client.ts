@@ -2,7 +2,7 @@
 // Flow: runFit (slow, once) -> runOneContrast (primary instance) or runAllContrasts (ContrastPool).
 
 import { getPrimary, restartPrimary, runFit as fitImpl } from './fit';
-export { rehydrateFromDdsBlob, subscribeRSession } from './fit';
+export { primarySession, rehydrateFromDdsBlob, subscribeRSession } from './fit';
 export type { RSessionSnapshot, RSessionState } from './fit';
 export { clearBundleCache } from './webr-instance';
 

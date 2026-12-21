@@ -653,8 +653,8 @@
     </header>
   {/if}
 
-  {#snippet browseMeta()}
-    <FacetsBar {facets} {elapsedMs} align="end" />
+  {#snippet browseMeta(nGenes?: number)}
+    <FacetsBar {facets} {elapsedMs} align="end" {nGenes} />
   {/snippet}
 
   <div class:opacity-50={loading}>

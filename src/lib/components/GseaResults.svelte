@@ -49,6 +49,7 @@
 
   let {
     ranked,
+    pendingRows = 0,
     deeplinkKind = null,
     deeplinkTerm = null,
     onResults,
@@ -56,6 +57,8 @@
     imported,
   }: {
     ranked: GseaInput[];
+    /** Rows pasted but not yet resolved, so the hint can point at Resolve & run. */
+    pendingRows?: number;
     deeplinkKind?: string | null;
     deeplinkTerm?: string | null;
     // Called whenever live results change for session-blob capture (restore + UpSet).
@@ -642,7 +645,9 @@
       >
         Re-run
       </Button>
-      {#if ranked.length < 10}
+      {#if ranked.length < 10 && pendingRows >= 10}
+        <span>Ready: {pendingRows.toLocaleString()} genes in the box. Click Resolve & run.</span>
+      {:else if ranked.length < 10}
         <span>Need ≥ 10 ranked genes.</span>
       {:else if loading[active]}
         <span>Computing... ({nperm} perms)</span>

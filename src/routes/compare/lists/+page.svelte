@@ -8,6 +8,9 @@
   import X from 'lucide-svelte/icons/x';
   import Copy from 'lucide-svelte/icons/copy';
   import BarChart from 'lucide-svelte/icons/bar-chart-3';
+  import Download from 'lucide-svelte/icons/download';
+  import SaveDatasetButton from '$lib/components/SaveDatasetButton.svelte';
+  import { downloadTsv } from '$lib/download';
   import PageHint from '$lib/components/PageHint.svelte';
   import UpSetPlot from '$lib/components/UpSetPlot.svelte';
   import JaccardHeatmap from '$lib/components/JaccardHeatmap.svelte';
@@ -104,6 +107,22 @@
         description: `${members.length} gene${members.length === 1 ? '' : 's'}`,
       });
     });
+  }
+
+  function comboLabel(indices: number[]): string {
+    return indices.map((i) => upsetData?.sets[i]?.label ?? `list ${i + 1}`).join(' and ');
+  }
+
+  function downloadCombo(indices: number[], members: string[]) {
+    const name = comboLabel(indices).replace(/[^a-zA-Z0-9._-]+/g, '_') || 'genes';
+    downloadTsv(
+      `${name}.tsv`,
+      [
+        { header: 'wormbase_gene', get: (id: string) => id },
+        { header: 'gene_name', get: (id: string) => displayName(id) },
+      ],
+      members,
+    );
   }
 
   async function enrichCombo(members: string[]) {
@@ -394,6 +413,27 @@
                         >
                           <BarChart class="h-3 w-3" />
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Download these genes as a TSV file"
+                          onclick={(e: MouseEvent) => {
+                            e.stopPropagation();
+                            downloadCombo(combo.indices, combo.members);
+                          }}
+                        >
+                          <Download class="h-3 w-3" />
+                        </Button>
+                        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                        <div onclick={(e) => e.stopPropagation()}>
+                          <SaveDatasetButton
+                            type="gene-list"
+                            variant="ghost"
+                            size="sm"
+                            body={() => combo.members.join('\n')}
+                            defaultName={comboLabel(combo.indices)}
+                          />
+                        </div>
                       </div>
                     </td>
                   </tr>

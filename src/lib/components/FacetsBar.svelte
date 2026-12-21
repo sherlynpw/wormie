@@ -9,11 +9,18 @@
 
   // 'end' packs the whole bar to the right so it can sit above a panel without
   // pushing the page title down.
+  // nGenes replaces the search count on a view that lists a subset, such as a curated panel.
   let {
     facets,
     elapsedMs,
     align = 'between',
-  }: { facets: Facets | null; elapsedMs: number; align?: 'between' | 'end' } = $props();
+    nGenes,
+  }: {
+    facets: Facets | null;
+    elapsedMs: number;
+    align?: 'between' | 'end';
+    nGenes?: number;
+  } = $props();
   onMount(() => density.init());
 
   const q = $derived(page.url.searchParams.get('q') ?? '');
@@ -56,7 +63,7 @@
   {#if facets}
     <span class="text-muted-foreground">{q ? 'Found' : 'Showing'}</span>
     <span class="font-semibold tabular-nums text-foreground">
-      {(facets.n_genes ?? 0).toLocaleString()}
+      {(nGenes ?? facets.n_genes ?? 0).toLocaleString()}
     </span>
     <span class="text-muted-foreground">genes</span>
     <span class={cn('font-mono text-muted-foreground', align === 'between' && 'ml-auto')}>

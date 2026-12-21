@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte';
   import {
     getNeuronalTree,
+    getPanelGeneCount,
     getNeuronalGenes,
     type NeuronalCount,
     type CatGene,
@@ -14,7 +15,8 @@
   import ChevronsUp from 'lucide-svelte/icons/chevrons-up';
   import GenePill from '$lib/components/GenePill.svelte';
 
-  let { term, meta }: { term: string; meta?: Snippet } = $props();
+  let { term, meta }: { term: string; meta?: Snippet<[number?]> } = $props();
+  let panelCount = $state<number | undefined>(undefined);
 
   let tree = $state<NeuronalCount[]>([]);
   let loading = $state(true);
@@ -31,9 +33,13 @@
   async function load(t: string) {
     const my = ++loadToken;
     loading = true;
-    const result = await getNeuronalTree(t);
+    const [result, count] = await Promise.all([
+      getNeuronalTree(t),
+      getPanelGeneCount('neuronal', t),
+    ]);
     if (my !== loadToken) return;
     tree = result;
+    panelCount = count;
     if (t.trim()) {
       expanded = Object.fromEntries(grouped.map((g) => [`1:${g.supercat}`, true]));
     } else {
@@ -114,7 +120,7 @@
         Collapse all
       </Button>
       {#if meta}
-        <div class="ml-auto">{@render meta()}</div>
+        <div class="ml-auto">{@render meta(panelCount)}</div>
       {/if}
     </div>
     <div class="divide-y rounded-lg border bg-card">
